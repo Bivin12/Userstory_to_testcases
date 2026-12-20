@@ -97,7 +97,8 @@ function getJiraConfig() {
   const apiToken = process.env.JIRA_API_TOKEN || ''
   const apiVersion = process.env.JIRA_API_VERSION || (email ? '3' : '2')
   const acFieldOverride = process.env.JIRA_ACCEPTANCE_CRITERIA_FIELD || ''
-  return { baseUrl, email, apiToken, apiVersion, acFieldOverride }
+  const summaryFieldOverride = process.env.JIRA_SUMMARY_FIELD || ''
+  return { baseUrl, email, apiToken, apiVersion, acFieldOverride, summaryFieldOverride }
 }
 
 jiraRouter.get('/story/:storyId', async (req: express.Request, res: express.Response): Promise<void> => {
@@ -108,7 +109,7 @@ jiraRouter.get('/story/:storyId', async (req: express.Request, res: express.Resp
     return
   }
 
-  const { baseUrl, email, apiToken, apiVersion, acFieldOverride } = getJiraConfig()
+  const { baseUrl, email, apiToken, apiVersion, acFieldOverride, summaryFieldOverride } = getJiraConfig()
   if (!baseUrl || !apiToken) {
     res.status(500).json({
       error: 'Jira is not configured. Set JIRA_BASE_URL and JIRA_API_TOKEN (plus JIRA_EMAIL for Jira Cloud) in the root .env file.'
@@ -153,6 +154,10 @@ jiraRouter.get('/story/:storyId', async (req: express.Request, res: express.Resp
         ? acFieldOverride
         : findByName(new RegExp(`^\\s*${escapeRegex(acFieldOverride)}\\s*$`, 'i')))) ||
       findByName(/acceptance\s*criteria/i)
+    const summaryFieldId =
+      summaryFieldOverride && (summaryFieldOverride in fields
+        ? summaryFieldOverride
+        : findByName(new RegExp(`^\\s*${escapeRegex(summaryFieldOverride)}\\s*$`, 'i')))
 
     let description = toPlainText(fields.description)
     let acceptanceCriteria = acFieldId ? toPlainText(fields[acFieldId]) : ''
@@ -175,6 +180,7 @@ jiraRouter.get('/story/:storyId', async (req: express.Request, res: express.Resp
     res.json({
       storyId: issue.key,
       storyTitle: toPlainText(fields.summary),
+      summary: summaryFieldId ? toPlainText(fields[summaryFieldId]) : '',
       description,
       acceptanceCriteria,
       additionalInfo
